@@ -5,7 +5,7 @@ object's largest dimension in metres. All parts are parented to the root so the 
 move and rotate the whole object at once.
 
 Drones (labeled): multirotors with 4, 6 or 8 arms, and small fixed-wing UAVs.
-Distractors (never labeled): birds, airliners, small propeller planes, balloons.
+Distractors (never labeled): birds, airliners, small propeller planes, balloons, kites.
 """
 import math
 
@@ -228,4 +228,33 @@ def build_balloon(rng):
     return root, d * 1.2
 
 
-DISTRACTOR_BUILDERS = [(build_bird, 0.6), (build_airliner, 0.15), (build_light_plane, 0.15), (build_balloon, 0.1)]
+def build_kite(rng):
+    """Flat diamond kite: two thin triangular halves (3-vert cones) plus a short tail of small cubes."""
+    root = _root("kite")
+    col = tuple(min(1.0, 0.35 + 0.65 * c) for c in (rng.random(), rng.random(), rng.random()))
+    m = _material("kite", _jitter(rng, col, 0.05), rough=0.5)
+    w = rng.uniform(0.35, 1.1)            # horizontal diagonal
+    h = w * rng.uniform(1.4, 2.0)         # vertical diagonal
+    t = w * rng.uniform(0.015, 0.04)      # wing thickness
+    f = rng.uniform(0.45, 0.55)           # fraction of the vertical spine in the top half
+    hx = w / math.sqrt(3)                 # 3-vert cone base is equilateral: in-plane width sqrt(3)*r
+    for sgn, hh in ((1.0, h * f), (-1.0, h * (1.0 - f))):
+        bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=1.0, radius2=0.0, depth=t,
+                                        location=(0.0, 0.0, sgn * hh / 3),
+                                        rotation=(sgn * math.pi / 2, 0.0, 0.0))
+        o = bpy.context.active_object
+        o.scale = (hx, hh / 1.5, 1.0)     # apex 1.5r from centroid, base edge sqrt(3)r wide
+        _part(o, root, m)
+    n = rng.randint(3, 5)
+    ts = w * rng.uniform(0.05, 0.09)      # tail cube edge
+    step = ts * rng.uniform(1.5, 2.5)
+    sway = rng.uniform(-1.0, 1.0) * ts
+    drop = h * (1.0 - f)
+    for i in range(n):
+        d = (i + 0.5) * step
+        _cube(root, m, (sway * (i + 0.5) * 0.1, -d, -drop - 0.7 * d), (ts, ts, ts),
+              rot=(0.0, 0.0, rng.uniform(-0.4, 0.4)))
+    return root, max(h + n * step, w)
+
+
+DISTRACTOR_BUILDERS = [(build_bird, 0.6), (build_airliner, 0.15), (build_light_plane, 0.15), (build_balloon, 0.1), (build_kite, 0.1)]
