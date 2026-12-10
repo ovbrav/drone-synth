@@ -112,12 +112,10 @@ def composite(rng, bg, fg):
     bg_a = np.asarray(bg, np.float32)
     fg_a = np.asarray(fg, np.float32)
     rgb, alpha = fg_a[..., :3], fg_a[..., 3:] / 255
-    if alpha.max() > 0:
-        bg_mean = bg_a.mean()
-        rgb = rgb * rng.uniform(0.75, 1.1) + (bg_mean - 128) * rng.uniform(0.0, 0.25)
-        # atmospheric haze: far objects take on the sky colour a little
-        haze = rng.uniform(0, 0.12)
-        rgb = rgb * (1 - haze) + bg_a * haze
+    # always draw the same random numbers, so a render with an object erased gets identical effects
+    gain, pull, haze = rng.uniform(0.75, 1.1), rng.uniform(0.0, 0.25), rng.uniform(0, 0.12)
+    rgb = rgb * gain + (bg_a.mean() - 128) * pull
+    rgb = rgb * (1 - haze) + bg_a * haze  # atmospheric haze: objects take on the sky colour a little
     out = bg_a * (1 - alpha) + rgb * alpha
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
@@ -139,23 +137,55 @@ def camera_effects(rng, img):
 
 # ---------------------------------------------------------------- main
 
-def compose_one(rng, png, meta, backgrounds, photo_frac=0.7):
-    fg = Image.open(png).convert("RGBA")
-    w, h = fg.size
-    alpha = np.asarray(fg)[..., 3]
+VISIBLE_MIN = 18  # brightest change (0-255) a drone must make in the final image to keep its label
+
+
+def visibility(img, clean, box, pad=2):
+    """How much the object changes the final image: mean of the 3 largest luminance differences in its box."""
+    x1, y1, x2, y2 = box
+    a = np.asarray(img.convert("L"), np.float32)[max(0, y1 - pad):y2 + pad, max(0, x1 - pad):x2 + pad]
+    b = np.asarray(clean.convert("L"), np.float32)[max(0, y1 - pad):y2 + pad, max(0, x1 - pad):x2 + pad]
+    d = np.sort(np.abs(a - b).ravel())
+    return float(d[-3:].mean()) if d.size else 0.0
+
+
+def compose_one(rng, png, meta, backgrounds, photo_frac=0.7, visible_min=VISIBLE_MIN):
+    """Returns (image, jpeg_quality, drone boxes, background kind, number of drones erased as invisible).
+
+    After blur, downscaling and haze, a tiny or low-contrast drone can vanish. Keeping its label would
+    teach the model to fire on empty sky, so such drones are erased from the image and get no label.
+    """
+    fg = np.asarray(Image.open(png).convert("RGBA")).copy()
+    h, w = fg.shape[:2]
     if backgrounds and rng.random() < photo_frac:
         bg, bg_kind = photo_background(rng, backgrounds[rng.integers(len(backgrounds))], w, h), "photo"
     else:
         bg, bg_kind = procedural_sky(rng, w, h, meta.get("lighting", {}).get("weather")), "procedural"
-    img, quality = camera_effects(rng, composite(rng, bg, fg))
-    boxes = []
+    state = rng.bit_generator.state
+
+    def render(fg_arr):
+        rng.bit_generator.state = state  # identical brightness, blur, noise and JPEG quality every time
+        return camera_effects(rng, composite(rng, bg, Image.fromarray(fg_arr, "RGBA")))
+
+    img, quality = render(fg)
+    empty = fg.copy()
+    empty[..., 3] = 0
+    clean, _ = render(empty)
+    boxes, erased = [], 0
     for obj in meta["objects"]:
         if obj["class"] != "drone":
             continue
-        b = tighten_box(alpha, obj["box"])
-        if b and (b[2] - b[0]) >= 2 and (b[3] - b[1]) >= 2:
+        b = tighten_box(fg[..., 3], obj["box"])
+        if not b:
+            continue
+        if (b[2] - b[0]) < 2 or (b[3] - b[1]) < 2 or visibility(img, clean, b) < visible_min:
+            fg[b[1]:b[3], b[0]:b[2], 3] = 0  # objects never overlap, so this erases only this drone
+            erased += 1
+        else:
             boxes.append(b)
-    return img, quality, boxes, bg_kind
+    if erased:
+        img, quality = render(fg)
+    return img, quality, boxes, bg_kind, erased
 
 
 def main(argv=None):
@@ -166,6 +196,8 @@ def main(argv=None):
     p.add_argument("--backgrounds", help="folder of drone-free photos to use as backgrounds")
     p.add_argument("--photo-frac", type=float, default=0.7)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--visible-min", type=float, default=VISIBLE_MIN,
+                   help="erase drones that change the final image less than this (0 keeps every label)")
     args = p.parse_args(argv)
 
     out = Path(args.out)
@@ -174,13 +206,15 @@ def main(argv=None):
     backgrounds = sorted(q for q in Path(args.backgrounds).rglob("*") if q.suffix.lower() in IMG_EXTS) \
         if args.backgrounds else []
     renders = sorted(Path(args.renders).glob("*.png"))
-    stats = {"images": 0, "drones": 0, "empty": 0, "photo_bg": 0}
+    stats = {"images": 0, "drones": 0, "empty": 0, "photo_bg": 0, "erased_invisible": 0}
     index = []
     for png in renders:
         meta = json.loads(png.with_suffix(".json").read_text())
         for v in range(args.variants):
             rng = np.random.default_rng([args.seed, meta["index"], v])
-            img, quality, boxes, bg_kind = compose_one(rng, png, meta, backgrounds, args.photo_frac)
+            img, quality, boxes, bg_kind, erased = compose_one(rng, png, meta, backgrounds, args.photo_frac,
+                                                              args.visible_min)
+            stats["erased_invisible"] += erased
             name = f"synth_{png.stem}_{v}"
             img.save(out / "images" / f"{name}.jpg", quality=quality)
             (out / "labels" / f"{name}.txt").write_text(

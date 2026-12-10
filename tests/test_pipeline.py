@@ -73,6 +73,20 @@ def test_compose_is_deterministic(tmp_path):
     assert np.array_equal(np.asarray(a[0]), np.asarray(b[0]))
 
 
+def test_invisible_drone_is_erased_and_unlabeled(tmp_path):
+    a = np.zeros((90, 160, 4), np.uint8)
+    a[40:42, 50:52] = (128, 128, 128, 40)  # 2x2 px, nearly transparent: invisible after effects
+    a[20:40, 100:130] = (0, 0, 0, 255)     # big black drone: clearly visible
+    png = tmp_path / "000000.png"
+    Image.fromarray(a, "RGBA").save(png)
+    meta = {"index": 0, "objects": [{"class": "drone", "box": [49, 39, 53, 43]},
+                                    {"class": "drone", "box": [99, 19, 131, 41]}]}
+    img, _, boxes, _, erased = compose.compose_one(np.random.default_rng(1), png, meta, [])
+    assert erased == 1 and boxes == [[100, 20, 130, 40]]
+    _, _, boxes0, _, erased0 = compose.compose_one(np.random.default_rng(1), png, meta, [], visible_min=0)
+    assert erased0 == 0 and len(boxes0) == 2
+
+
 def test_photo_backgrounds_are_used(tmp_path):
     bgdir = tmp_path / "bg"
     bgdir.mkdir()
