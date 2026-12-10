@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+renders/
+dataset/
+backgrounds/
+mixes/
+runs/
+logs/
+models/*.pt
+results/*/examples/
+results/*/ultralytics/
+.DS_Store
