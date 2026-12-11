@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
-renders/
+renders*/
 dataset/
 backgrounds/
 mixes/
@@ -11,3 +11,4 @@ models/*.pt
 results/*/examples/
 results/*/ultralytics/
 .DS_Store
+models/*.json

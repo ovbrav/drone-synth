@@ -6,7 +6,8 @@ import argparse
 import json
 from pathlib import Path
 
-ORDER = ["v2", "synth_only", "low_real", "low_real_synth", "full_cont", "full_synth"]
+ORDER = ["v2", "synth_only", "synth_only_v2", "low_real", "low_real_synth", "low_real_synth_v2", "full_cont", "full_synth",
+         "full_synth_v2"]
 LABELS = {
     "v2": "v2 (shipped)",
     "synth_only": "Synthetic only (0 real)",
@@ -14,6 +15,9 @@ LABELS = {
     "low_real_synth": "1,000 real + 5,000 synthetic",
     "full_cont": "v2 + 10 more epochs (control)",
     "full_synth": "v2 + 10 epochs with synthetic",
+    "synth_only_v2": "Synthetic only (kites + label fix)",
+    "low_real_synth_v2": "1,000 real + 5,000 synthetic (kites + label fix)",
+    "full_synth_v2": "v2 + 10 epochs with synthetic (kites + label fix)",
 }
 
 
