@@ -1,8 +1,8 @@
 # drone-synth
 
 A Blender pipeline that generates **labeled synthetic training images of drones**: varied drone
-designs, skies, distances, lighting and camera quality, plus birds, airliners, light planes and
-balloons as decoys. Every image comes with exact YOLO bounding boxes, for free, with no hand labeling.
+designs, skies, distances, lighting and camera quality, plus birds, airliners, light planes, balloons and
+kites as decoys. Every image comes with exact YOLO bounding boxes, for free, with no hand labeling.
 
 It's built to answer one question about my [drone detector](https://github.com/ovbrav/drone-detector):
 **does cheap synthetic data make a real detector better?** Especially on the two things it is weakest at:
