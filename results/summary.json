@@ -24,6 +24,18 @@
   "fa_bird": 0.2943
  },
  {
+  "model": "Synthetic only (kites + label fix)",
+  "precision": 0.6429,
+  "recall": 0.3768,
+  "small_recall": 0.7279,
+  "mAP50": 0.3742,
+  "mAP50-95": 0.226,
+  "fa_025": 0.4581,
+  "fa_05": 0.2276,
+  "fa_airplane": 0.4057,
+  "fa_bird": 0.3171
+ },
+ {
   "model": "1,000 real",
   "precision": 0.8907,
   "recall": 0.8392,
@@ -48,6 +60,18 @@
   "fa_bird": 0.1143
  },
  {
+  "model": "1,000 real + 5,000 synthetic (kites + label fix)",
+  "precision": 0.8827,
+  "recall": 0.7765,
+  "small_recall": 0.8152,
+  "mAP50": 0.8391,
+  "mAP50-95": 0.4996,
+  "fa_025": 0.1095,
+  "fa_05": 0.0505,
+  "fa_airplane": 0.1486,
+  "fa_bird": 0.0829
+ },
+ {
   "model": "v2 + 10 more epochs (control)",
   "precision": 0.955,
   "recall": 0.9281,
@@ -70,5 +94,17 @@
   "fa_05": 0.021,
   "fa_airplane": 0.0543,
   "fa_bird": 0.0514
+ },
+ {
+  "model": "v2 + 10 epochs with synthetic (kites + label fix)",
+  "precision": 0.9485,
+  "recall": 0.9249,
+  "small_recall": 0.9088,
+  "mAP50": 0.9576,
+  "mAP50-95": 0.6704,
+  "fa_025": 0.041,
+  "fa_05": 0.019,
+  "fa_airplane": 0.0486,
+  "fa_bird": 0.0543
  }
 ]
