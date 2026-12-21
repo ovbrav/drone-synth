@@ -97,6 +97,8 @@ Needs [Blender](https://www.blender.org/download/) 4.2+ and a checkout of
 [drone-detector](https://github.com/ovbrav/drone-detector) with its data and Python environment.
 
 ```bash
+pip install -r requirements-dev.txt   # numpy, Pillow, plus matplotlib and pytest for the chart and tests
+
 # 1. Render scenes (resumable; 4 Blender processes in parallel)
 COUNT=5000 JOBS=4 scripts/render_all.sh
 
